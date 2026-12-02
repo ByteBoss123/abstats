@@ -1,0 +1,8 @@
+[
+ {"metric": "conversion", "variant": "Mens E-Mail", "n": 21307, "mean": 0.012531093068005813, "var": 0.012374645552935435},
+ {"metric": "conversion", "variant": "No E-Mail", "n": 21306, "mean": 0.0057260865483901146, "var": 0.0056935657095093274},
+ {"metric": "conversion", "variant": "Womens E-Mail", "n": 21387, "mean": 0.0088371440594753967, "var": 0.0087594585136425464},
+ {"metric": "spend", "variant": "Mens E-Mail", "n": 21307, "mean": 1.4226165110057725, "var": 315.211798865555},
+ {"metric": "spend", "variant": "No E-Mail", "n": 21306, "mean": 0.65278935511123692, "var": 134.28637185302179},
+ {"metric": "spend", "variant": "Womens E-Mail", "n": 21387, "mean": 1.0772015710478327, "var": 228.49667483465967}
+]
