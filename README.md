@@ -9,7 +9,7 @@ It depends only on NumPy and SciPy.
 | `lift` | Absolute and relative lift with confidence intervals (Welch SE, delta method), from raw arrays or from per-arm SQL aggregates |
 | `cuped` | CUPED variance reduction with one or more pre-experiment covariates |
 | `sequential` | Group sequential testing with Lan-DeMets alpha spending (O'Brien-Fleming or Pocock type), any look schedule, crossing probabilities, max-sample-size inflation |
-| `checks` | Sample ratio mismatch (SRM) test, and a verdict of positive / negative / flat / inconclusive against a practical threshold |
+| `checks` | Sample ratio mismatch (SRM) test, pre-treatment covariate balance test (from raw data or warehouse SMDs), and a verdict of positive / negative / flat / inconclusive against a practical threshold |
 
 ```bash
 pip install -e ".[dev]"
@@ -38,7 +38,7 @@ For warehouse data, run `sql/sufficient_stats.sql` (standard SQL: `COUNT`, `AVG`
 
 ## Verification
 
-All 23 tests pass (`pytest`). They include:
+All 26 tests pass (`pytest`). They include:
 
 - **Type I error by simulation.** On 200,000 simulated null experiments with 5 unevenly spaced looks, the boundaries reject about 5% of the time for both spending functions. Peeking at |z| = 1.96 at the same looks rejects more than 10%.
 - **Exactness.** The boundaries spend exactly alpha (0.05 to 1e-6). The first look equals 1.96/sqrt(t1). One look reproduces 1.96. The Pocock-type boundaries match published values (2.438, 2.427, 2.410, 2.397, 2.386).
@@ -64,11 +64,22 @@ All 23 tests pass (`pytest`). They include:
 - **A/A on the real data:** The arm labels were shuffled 2,000 times, keeping each user's real timestamp and outcome. Naive daily peeking at |z| >= 1.96 (23 looks) declared a false winner **28.15%** of the time. O'Brien-Fleming boundaries over the same 23 daily looks gave 4.50%, and over 5 looks gave 5.15%. A single final test gave 5.10%.
 - **Cost:** With 5 looks, the maximum sample size rises 3.8% under O'Brien-Fleming and 21.2% under Pocock.
 
+## Case study 3: Criteo Uplift v2.1 in BigQuery (13,979,592 users)
+
+[`sql/criteo_bigquery.sql`](sql/criteo_bigquery.sql) and [`examples/criteo_bigquery_case_study.py`](examples/criteo_bigquery_case_study.py), with results in `results/criteo.json`. The 297 MB file was pulled from the Hugging Face mirror (`criteo/criteo-uplift`, SHA-256 `2716e1bf0fd157a93b5bf86924d9088419dfbac2022c6cd90030220634f616dc`) into Cloud Storage and loaded into BigQuery. All per-user work runs in the warehouse. CUPED is fitted there too: each metric is regressed on the 12 features with BigQuery ML's exact normal-equation solver, pooled over both arms. Only per-arm aggregates leave BigQuery.
+
+- **SRM:** 85.000% treated, matching the documented 85% split (p = 0.999).
+- **Raw lift:** Visits rose from 3.820% to 4.854% (+1.03 pp, 95% CI +1.01 to +1.06, +27.1% relative). Conversions rose from 0.194% to 0.309% (+0.115 pp, CI +0.108 to +0.122, +59.4%).
+- **CUPED would cut variance by 25.2% (visits) and 10.7% (conversions), but it also moved the estimate by 23.0 and 6.9 standard errors.** Under clean randomization, CUPED should change the variance, not the answer.
+- **The balance check explains why.** All 12 features differ between arms far beyond chance (|SMD| up to 0.049, |z| from 6.9 to 65.2). A single clean randomization would give |z| around 1. So the pooled file does not behave like one randomized test, and CUPED's adjustment absorbs that imbalance into the estimate. The script reports the raw lift and flags it. Even the raw pooled lift should be read with this imbalance in mind.
+- **Takeaway:** Variance reduction is only safe after a balance check passes. `abstats` now includes that check.
+
 ## Data
 
 | Dataset | Source | SHA-256 |
 |---|---|---|
 | Hillstrom MineThatData E-Mail Analytics (2008) | GitHub mirror `W-Tran/uplift-modelling` | `27bab8c5d3669f26ec08ebb50a0a78317542f29501156f2e2af6781fab4cd7e2` |
+| Criteo Uplift v2.1 (13,979,592 rows) | Hugging Face mirror `criteo/criteo-uplift`, loaded to BigQuery | `2716e1bf0fd157a93b5bf86924d9088419dfbac2022c6cd90030220634f616dc` |
 | Udacity e-commerce A/B test `ab_data.csv` | GitHub mirror `nirupamaprv/Analyze-AB-test-Results` | `d56e2accec25e99ac21cb3d76c5df516dd19cc7a77c14c9014f94e1ea1301beb` |
 
 The data files are not committed. Download them and pass their paths to the example scripts.
@@ -77,7 +88,7 @@ The data files are not committed. Download them and pass their paths to the exam
 
 - Inference relies on large-sample normal approximations. It is not meant for very small tests or very rare events.
 - Boundaries cover efficacy only (two-sided, symmetric). There are no futility boundaries and no bias-adjusted estimates after an early stop.
-- The CUPED covariates must be measured before randomization.
+- The CUPED covariates must be measured before randomization, and they must be balanced across arms. Run `covariate_balance` or `balance_from_smd` first.
 
 ## References
 
