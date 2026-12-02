@@ -34,7 +34,7 @@ ab.srm_test([n_control, n_treatment]).mismatch
 ab.classify(r.adjusted, practical_threshold=0.005).label
 ```
 
-For warehouse data, run `sql/sufficient_stats.sql` (standard SQL: `COUNT`, `AVG`, `VAR_SAMP`) and pass each arm's row to `compare_from_stats`. The query has been checked on DuckDB, where it matches the in-memory result exactly. It has not been run on BigQuery.
+For warehouse data, run `sql/sufficient_stats.sql` (standard SQL: `COUNT`, `AVG`, `VAR_SAMP`) and pass each arm's row to `compare_from_stats`. The query has been run on BigQuery (sandbox project, Hillstrom table loaded from CSV) and on DuckDB. On BigQuery, lift, standard error and p-value from `compare_from_stats` match the in-memory Python result to within 1e-15 for spend and conversion in both treatment arms. The BigQuery output is saved in `results/bigquery_hillstrom.json`.
 
 ## Verification
 
