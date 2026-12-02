@@ -168,3 +168,25 @@ def test_classify_labels():
     assert ab.classify(res(-0.03, -0.01), 0.02).label == "negative"
     assert ab.classify(res(-0.01, 0.01), 0.02).label == "flat"
     assert ab.classify(res(-0.05, 0.05), 0.02).label == "inconclusive"
+
+
+def test_balance_passes_under_randomization():
+    hits = 0
+    for _ in range(300):
+        x = RNG.normal(size=(4000, 5))
+        hits += not ab.covariate_balance(x[:2000], x[2000:], alpha=0.05).ok
+    assert hits / 300 < 0.09  # family-wise rate near 5%
+
+
+def test_balance_flags_shifted_covariate():
+    x = RNG.normal(size=(20000, 3))
+    x[10000:, 1] += 0.1
+    res = ab.covariate_balance(x[:10000], x[10000:], names=["a", "b", "c"])
+    assert res.imbalanced == ("b",)
+
+
+def test_balance_from_smd_matches_arrays():
+    x = RNG.normal(size=(6000, 2))
+    a = ab.covariate_balance(x[:2000], x[2000:])
+    b = ab.balance_from_smd(a.smd, 2000, 4000)
+    assert a.z == pytest.approx(b.z)
